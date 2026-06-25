@@ -1,0 +1,277 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Batik Nusantara Pro</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Segoe UI,sans-serif}
+body{background:#f4f4f4}
+#home{height:100vh;display:flex;justify-content:center;align-items:center;text-align:center;color:#fff;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)),url('https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1600&q=80');background-size:cover}
+.btn{padding:14px 28px;border:none;border-radius:30px;background:#FFD54F;cursor:pointer}
+#app{display:none}
+nav{background:#5D4037;color:#fff;padding:15px;display:flex;justify-content:space-between}
+.container{padding:20px}
+.box{background:#fff;padding:20px;border-radius:12px;margin-bottom:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:15px}
+.card{background:#fff;padding:10px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.card img{width:100%;height:220px;object-fit:cover;border-radius:8px}
+input,select{width:100%;padding:10px;margin:8px 0}
+button{padding:10px 12px;cursor:pointer}
+.kat{background:#6D4C41;color:#fff;border:none;border-radius:8px;margin:3px}
+.edit{background:#1565c0;color:#fff;border:none;border-radius:6px}
+.del{background:#c62828;color:#fff;border:none;border-radius:6px}
+.price{color:#c62828;font-weight:bold}
+.preview{max-width:180px;margin-top:10px}
+</style>
+</head>
+<body>
+
+<section id="home">
+<div>
+<h1>Batik Nusantara</h1>
+<p>Koleksi Batik Premium Indonesia</p><br>
+<button class="btn" onclick="openApp()">Lihat Sekarang</button>
+</div>
+</section>
+
+<section id="app">
+<nav>
+<h2>Batik Nusantara</h2>
+<button onclick="backHome()">Home</button>
+</nav>
+
+<div class="container">
+
+<div class="stats">
+<div class="box"><h2 id="totalProduk">0</h2><p>Total Produk</p></div>
+<div class="box"><h2>4</h2><p>Kategori</p></div>
+</div>
+
+<div class="box">
+<h3>Tambah Produk</h3>
+<input id="nama" placeholder="Nama Produk">
+<input id="harga" type="number" placeholder="Harga">
+<select id="kategori">
+<option value="pria">Batik Pria</option>
+<option value="wanita">Batik Wanita</option>
+<option value="couple">Batik Couple</option>
+<option value="premium">Batik Premium</option>
+</select>
+<input id="gambar" type="file" accept="image/*" onchange="previewImage()">
+<img id="preview" class="preview">
+<br><br>
+<button onclick="uploadProduk()">Upload Produk</button>
+</div>
+
+<div class="box">
+<button class="kat" onclick="showCategory('pria')">Pria</button>
+<button class="kat" onclick="showCategory('wanita')">Wanita</button>
+<button class="kat" onclick="showCategory('couple')">Couple</button>
+<button class="kat" onclick="showCategory('premium')">Premium</button>
+</div>
+
+<div class="box">
+<input id="search" placeholder="Cari produk..." onkeyup="searchProduk()">
+<h3 id="judul">Kategori: pria</h3><br>
+<div id="grid" class="grid"></div>
+</div>
+
+</div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+
+    
+
+const supabaseClient = window.supabase.createClient(
+  "https://owkcgogtqpasqfibseln.supabase.co",
+  "sb_publishable_Lk3NVenepmqqBuX9oYVTMw__VsGuiwY"
+);
+
+
+function openApp(){document.getElementById('home').style.display='none';document.getElementById('app').style.display='block';}
+function backHome(){document.getElementById('app').style.display='none';document.getElementById('home').style.display='flex';}
+
+let dataProduk=JSON.parse(localStorage.getItem('produk'))||{
+pria:[],wanita:[],couple:[],premium:[]
+};
+let current='pria';
+
+function save(){
+localStorage.setItem('produk',JSON.stringify(dataProduk));
+updateStat();
+}
+
+function updateStat(){
+let total=0;
+Object.values(dataProduk).forEach(a=>total+=a.length);
+document.getElementById('totalProduk').innerText=total;
+}
+
+function previewImage(){
+const f=document.getElementById('gambar').files[0];
+if(!f)return;
+const r=new FileReader();
+r.onload=e=>document.getElementById('preview').src=e.target.result;
+r.readAsDataURL(f);
+}
+
+async function uploadProduk(){
+
+const nama=document.getElementById('nama').value;
+const harga=document.getElementById('harga').value;
+const kategori=document.getElementById('kategori').value;
+const file=document.getElementById('gambar').files[0];
+
+if(!nama || !harga || !file){
+    alert("Lengkapi data");
+    return;
+}
+
+const fileName = Date.now()+"-"+file.name;
+
+// Upload gambar ke Storage
+const { error: uploadError } = await supabaseClient.storage
+.from("gambar-batik")
+.upload(fileName,file);
+
+if(uploadError){
+    console.log(uploadError);
+    alert(uploadError.message);
+    return;
+}
+
+// Ambil URL gambar
+const { data:urlData } = supabaseClient.storage
+.from("gambar-batik")
+.getPublicUrl(fileName);
+
+// Simpan ke database
+const { error } = await supabaseClient
+.from("produk")
+.insert([
+{
+nama:nama,
+harga:harga,
+kategori:kategori,
+gambar:urlData.publicUrl
+}
+]);
+
+if(error){
+    console.log(error);
+    alert(error.message);
+    return;
+}
+
+alert("Produk berhasil ditambahkan");
+loadProduk();
+}
+
+async function loadProduk(){
+
+const { data, error } = await supabaseClient
+.from("produk")
+.select("*");
+
+if(error){
+    console.log(error);
+    return;
+}
+
+dataProduk={
+pria:[],
+wanita:[],
+couple:[],
+premium:[]
+};
+
+data.forEach(item=>{
+if(dataProduk[item.kategori]){
+dataProduk[item.kategori].push(item);
+}
+});
+
+updateStat();
+showCategory(current);
+}
+
+function showCategory(cat){
+current=cat;
+document.getElementById('judul').innerText='Kategori: '+cat;
+const grid=document.getElementById('grid');
+grid.innerHTML='';
+
+dataProduk[cat].forEach((p,i)=>{
+grid.innerHTML+=`
+<div class="card">
+<img src="${p.gambar}">
+<h4>${p.nama}</h4>
+<p class="price">Rp${Number(p.harga).toLocaleString('id-ID')}</p>
+<button class="edit" onclick="editProduk(${i})">Edit</button>
+<button class="del" onclick="hapusProduk(${i})">Hapus</button>
+</div>`;
+});
+}
+
+async function editProduk(i){
+
+const p = dataProduk[current][i];
+
+let nama = prompt("Nama Produk", p.nama);
+let harga = prompt("Harga Produk", p.harga);
+
+if(!nama || !harga) return;
+
+const { error } = await supabaseClient
+.from("produk")
+.update({
+nama:nama,
+harga:harga
+})
+.eq("id", p.id);
+
+if(error){
+alert(error.message);
+return;
+}
+
+loadProduk();
+}
+
+async function hapusProduk(i){
+
+const id = dataProduk[current][i].id;
+
+if(confirm("Hapus produk?")){
+
+const { error } = await supabaseClient
+.from("produk")
+.delete()
+.eq("id", id);
+
+if(error){
+alert(error.message);
+return;
+}
+
+loadProduk();
+}
+}
+
+function searchProduk(){
+const key=document.getElementById('search').value.toLowerCase();
+document.querySelectorAll('.card').forEach(c=>{
+c.style.display=c.innerText.toLowerCase().includes(key)?'block':'none';
+});
+}
+
+loadProduk();
+</script>
+</body>
+</html>
